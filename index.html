@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D 단어 조각 조형물 - 우내바보 / 우바내보</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      overflow: hidden;
+      background-color: #050806;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+      color: #e2e8f0;
+      user-select: none;
+    }
+
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+
+    .header-overlay {
+      position: fixed;
+      top: 24px;
+      left: 28px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .header-overlay h1 {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
+    }
+
+    .header-overlay p {
+      margin-top: 6px;
+      font-size: 0.82rem;
+      color: #94a3b8;
+      line-height: 1.45;
+    }
+
+    .control-panel {
+      position: fixed;
+      top: 24px;
+      right: 24px;
+      width: 280px;
+      background: rgba(12, 17, 15, 0.82);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 18px;
+      z-index: 20;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+
+    .control-group {
+      margin-bottom: 16px;
+    }
+
+    .control-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      margin-bottom: 8px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      padding: 8px 12px;
+      color: #fff;
+      font-size: 0.9rem;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input[type="text"]:focus {
+      border-color: #22c55e;
+    }
+
+    button.primary-btn {
+      background: #22c55e;
+      color: #041209;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.2s;
+      white-space: nowrap;
+    }
+
+    button.primary-btn:hover {
+      opacity: 0.9;
+    }
+
+    button.primary-btn:active {
+      transform: scale(0.96);
+    }
+
+    .preset-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .preset-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .preset-btn:hover,
+    .preset-btn.active {
+      background: rgba(34, 197, 94, 0.2);
+      border-color: #22c55e;
+      color: #ffffff;
+    }
+
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .theme-btn {
+      height: 28px;
+      border-radius: 8px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+
+    .theme-btn.active {
+      border-color: #ffffff;
+      transform: scale(1.06);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #22c55e;
+      cursor: pointer;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="header-overlay">
+    <h1>3D WORD SCULPTURE</h1>
+    <p>드래그: 360° 회전 · 휠: 확대/축소 · 우클릭 드래그: 이동</p>
+  </div>
+
+  <div class="control-panel">
+    <div class="control-group">
+      <div class="control-label"><span>입체 글자 입력</span></div>
+      <div class="input-row">
+        <input type="text" id="text-input" value="우내바보" maxlength="8" placeholder="단어 입력" />
+        <button class="primary-btn" id="generate-btn">생성</button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-label"><span>빠른 프리셋</span></div>
+      <div class="preset-row">
+        <button class="preset-btn active" data-word="우내바보">우내바보</button>
+        <button class="preset-btn" data-word="우바내보">우바내보</button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-label"><span>컬러 테마</span></div>
+      <div class="theme-grid">
+        <button class="theme-btn active" data-theme="matrix" style="background: linear-gradient(135deg, #22c55e, #064e3b);" title="매트릭스 그린"></button>
+        <button class="theme-btn" data-theme="cyber" style="background: linear-gradient(135deg, #38bdf8, #e879f9);" title="사이버펑크"></button>
+        <button class="theme-btn" data-theme="amber" style="background: linear-gradient(135deg, #f59e0b, #78350f);" title="터미널 앰버"></button>
+        <button class="theme-btn" data-theme="mono" style="background: linear-gradient(135deg, #ffffff, #475569);" title="모노 화이트"></button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-label">
+        <span>3D 입체 두께 (Z축)</span>
+        <span id="depth-val">26</span>
+      </div>
+      <input type="range" id="depth-slider" min="8" max="60" value="26" />
+    </div>
+
+    <div class="control-group">
+      <div class="control-label">
+        <span>단어 조각 크기</span>
+        <span id="size-val">1.0x</span>
+      </div>
+      <input type="range" id="size-slider" min="0.5" max="1.8" step="0.1" value="1.0" />
+    </div>
+
+    <div class="control-group">
+      <label class="toggle-row">
+        <span>자동 천천히 회전</span>
+        <input type="checkbox" id="autorotate-check" checked />
+      </label>
+    </div>
+  </div>
+
+  <div id="canvas-container"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    const IMAGE_SRC = 'guinea.jpg';
+    const MICRO_WORDS = ['우내바보', '우바내보'];
+
+    const THEMES = {
+      matrix: { bg: 0x050806, colors: ['#4ade80', '#22c55e', '#16a34a', '#bbf7d0'] },
+      cyber:  { bg: 0x060712, colors: ['#38bdf8', '#e879f9', '#818cf8', '#f0abfc'] },
+      amber:  { bg: 0x0a0704, colors: ['#fbbf24', '#f59e0b', '#d97706', '#fde68a'] },
+      mono:   { bg: 0x09090b, colors: ['#ffffff', '#e2e8f0', '#94a3b8', '#cbd5e1'] }
+    };
+
+    let mode = 'text';
+    let currentTheme = 'matrix';
+    let currentWord = '우내바보';
+    let currentDepth = 26;
+    let currentScale = 1.0;
+    let cachedImageCanvas = null;
+
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(THEMES[currentTheme].bg);
+    scene.fog = new THREE.FogExp2(THEMES[currentTheme].bg, 0.0022);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 12, 165);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 1.2;
+    controls.minDistance = 20;
+    controls.maxDistance = 350;
+
+    const wordGroup = new THREE.Group();
+    scene.add(wordGroup);
+
+    const textureCache = new Map();
+
+    function getWordTexture(text, color) {
+      const key = `${text}__${color}`;
+      if (textureCache.has(key)) {
+        return textureCache.get(key);
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 96;
+      const ctx = canvas.getContext('2d');
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.font = '800 54px "Pretendard", "Malgun Gothic", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = color;
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.needsUpdate = true;
+      textureCache.set(key, texture);
+      return texture;
+    }
+
+    function clearWordGroup() {
+      while (wordGroup.children.length > 0) {
+        const obj = wordGroup.children[0];
+        if (obj.material) {
+          obj.material.dispose();
+        }
+        wordGroup.remove(obj);
+      }
+    }
+
+    function loadGuineaImageCanvas() {
+      if (cachedImageCanvas) {
+        return Promise.resolve(cachedImageCanvas);
+      }
+
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxSide = 110;
+          const ratio = Math.min(maxSide / img.width, maxSide / img.height, 1);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * ratio));
+          canvas.height = Math.max(1, Math.round(img.height * ratio));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          cachedImageCanvas = canvas;
+          resolve(canvas);
+        };
+        img.onerror = () => reject(new Error('guinea.jpg 로드 실패'));
+        img.src = IMAGE_SRC;
+      });
+    }
+
+    function build3DText(targetWord) {
+      clearWordGroup();
+      const word = (targetWord || '우내바보').trim();
+      if (!word) return;
+
+      const sampleCanvas = document.createElement('canvas');
+      const ctx = sampleCanvas.getContext('2d');
+      const fontSize = 130;
+      ctx.font = `900 ${fontSize}px "Pretendard", "Malgun Gothic", sans-serif`;
+      const metrics = ctx.measureText(word);
+
+      sampleCanvas.width = Math.max(200, Math.ceil(metrics.width + 60));
+      sampleCanvas.height = 180;
+
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, sampleCanvas.width, sampleCanvas.height);
+
+      ctx.font = `900 ${fontSize}px "Pretendard", "Malgun Gothic", sans-serif`;
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(word, sampleCanvas.width / 2, sampleCanvas.height / 2);
+
+      const imgData = ctx.getImageData(0, 0, sampleCanvas.width, sampleCanvas.height).data;
+      const themeColors = THEMES[currentTheme].colors;
+      const materials = [];
+
+      MICRO_WORDS.forEach((mw) => {
+        themeColors.forEach((col) => {
+          materials.push(new THREE.SpriteMaterial({
+            map: getWordTexture(mw, col),
+            transparent: true,
+            opacity: 0.92,
+            depthWrite: false
+          }));
+        });
+      });
+
+      const stepX = 5;
+      const stepY = 5;
+      const zSteps = Math.max(12, Math.round(currentDepth * 0.9));
+      const scaleFactor = 0.24;
+      const baseW = 2.8 * currentScale;
+      const baseH = 1.05 * currentScale;
+
+      for (let y = 0; y < sampleCanvas.height; y += stepY) {
+        for (let x = 0; x < sampleCanvas.width; x += stepX) {
+          const idx = (y * sampleCanvas.width + x) * 4;
+          if (imgData[idx] > 128) {
+            const posX = (x - sampleCanvas.width / 2) * scaleFactor;
+            const posY = -(y - sampleCanvas.height / 2) * scaleFactor;
+
+            for (let zIdx = 0; zIdx < zSteps; zIdx++) {
+              const t = zSteps === 1 ? 0.5 : zIdx / (zSteps - 1);
+              const posZ = (t - 0.5) * currentDepth + (Math.random() - 0.5) * 0.6;
+
+              const sprite = new THREE.Sprite(materials[Math.floor(Math.random() * materials.length)]);
+              sprite.position.set(
+                posX + (Math.random() - 0.5) * 0.5,
+                posY + (Math.random() - 0.5) * 0.5,
+                posZ
+              );
+              sprite.scale.set(baseW, baseH, 1);
+              wordGroup.add(sprite);
+            }
+          }
+        }
+      }
+    }
+
+    async function build3DImageSculpture() {
+      try {
+        const imgCanvas = await loadGuineaImageCanvas();
+        clearWordGroup();
+
+        const ctx = imgCanvas.getContext('2d');
+        const { width, height } = imgCanvas;
+        const data = ctx.getImageData(0, 0, width, height).data;
+
+        const step = 2;
+        const zSteps = Math.max(14, Math.round(currentDepth * 0.9));
+        const scaleFactor = 0.75;
+        const baseW = 2.1 * currentScale;
+        const baseH = 0.8 * currentScale;
+
+        for (let y = 0; y < height; y += step) {
+          for (let x = 0; x < width; x += step) {
+            const idx = (y * width + x) * 4;
+            const r = data[idx];
+            const g = data[idx + 1];
+            const b = data[idx + 2];
+            const a = data[idx + 3];
+
+            if (a < 40) continue;
+            // 흰색 배경 제외
+            if (r > 246 && g > 246 && b > 246) continue;
+
+            const hexColor = `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
+            const mw = MICRO_WORDS[(x + y) % MICRO_WORDS.length];
+            const mat = new THREE.SpriteMaterial({
+              map: getWordTexture(mw, hexColor),
+              transparent: true,
+              opacity: 0.96,
+              depthWrite: false
+            });
+
+            const posX = (x - width / 2) * scaleFactor;
+            const posY = -(y - height / 2) * scaleFactor;
+            const brightness = (r + g + b) / (3 * 255);
+            const reliefOffset = (brightness - 0.5) * (currentDepth * 0.2);
+
+            for (let zIdx = 0; zIdx < zSteps; zIdx++) {
+              const t = zSteps === 1 ? 0.5 : zIdx / (zSteps - 1);
+              const posZ = (t - 0.5) * currentDepth + reliefOffset + (Math.random() - 0.5) * 0.5;
+
+              const sprite = new THREE.Sprite(mat);
+              sprite.position.set(
+                posX + (Math.random() - 0.5) * 0.3,
+                posY + (Math.random() - 0.5) * 0.3,
+                posZ
+              );
+              sprite.scale.set(baseW, baseH, 1);
+              wordGroup.add(sprite);
+            }
+          }
+        }
+      } catch (err) {
+        alert('index.html과 같은 폴더에 guinea.jpg 파일을 넣어주세요!');
+        mode = 'text';
+        build3DText(currentWord);
+      }
+    }
+
+    const textInput = document.getElementById('text-input');
+    const generateBtn = document.getElementById('generate-btn');
+    const presetBtns = document.querySelectorAll('.preset-btn');
+    const themeBtns = document.querySelectorAll('.theme-btn');
+    const depthSlider = document.getElementById('depth-slider');
+    const depthVal = document.getElementById('depth-val');
+    const sizeSlider = document.getElementById('size-slider');
+    const sizeVal = document.getElementById('size-val');
+    const autoRotateCheck = document.getElementById('autorotate-check');
+
+    function renderCurrentMode() {
+      if (mode === 'image') {
+        build3DImageSculpture();
+      } else {
+        build3DText(currentWord);
+      }
+    }
+
+    function setTextMode(newWord) {
+      mode = 'text';
+      currentWord = (newWord || '우내바보').trim() || '우내바보';
+      textInput.value = currentWord;
+      presetBtns.forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.word === currentWord);
+      });
+      renderCurrentMode();
+    }
+
+    function toggleImageMode() {
+      mode = mode === 'image' ? 'text' : 'image';
+      renderCurrentMode();
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    renderer.domElement.addEventListener('dblclick', (event) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(wordGroup.children, false);
+      if (hits.length > 0) {
+        toggleImageMode();
+      }
+    });
+
+    generateBtn.addEventListener('click', () => setTextMode(textInput.value));
+    textInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') setTextMode(textInput.value);
+    });
+
+    presetBtns.forEach((btn) => {
+      btn.addEventListener('click', () => setTextMode(btn.dataset.word));
+    });
+
+    themeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        themeBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentTheme = btn.dataset.theme;
+        scene.background = new THREE.Color(THEMES[currentTheme].bg);
+        scene.fog = new THREE.FogExp2(THEMES[currentTheme].bg, 0.0022);
+        if (mode === 'text') {
+          build3DText(currentWord);
+        }
+      });
+    });
+
+    depthSlider.addEventListener('input', (e) => {
+      currentDepth = Number(e.target.value);
+      depthVal.textContent = currentDepth;
+      renderCurrentMode();
+    });
+
+    sizeSlider.addEventListener('input', (e) => {
+      currentScale = Number(e.target.value);
+      sizeVal.textContent = currentScale.toFixed(1) + 'x';
+      renderCurrentMode();
+    });
+
+    autoRotateCheck.addEventListener('change', (e) => {
+      controls.autoRotate = e.target.checked;
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    renderCurrentMode();
+
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        renderCurrentMode();
+      });
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
